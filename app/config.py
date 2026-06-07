@@ -31,6 +31,9 @@ class Settings(BaseSettings):
         url = url.replace("sslmode=require", "ssl=require")
         url = url.replace("&channel_binding=require", "")
         url = url.replace("channel_binding=require&", "")
+        # DDL (CREATE EXTENSION, create_all) fails on Neon pooler endpoints.
+        if "neon.tech" in url:
+            url = url.replace("-pooler", "")
         return url
 
     @field_validator("redis_url", mode="before")
