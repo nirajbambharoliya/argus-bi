@@ -229,7 +229,7 @@ Hosting costs **$0/month** if you use free tiers. You need three external servic
 |---------|------|-----------|
 | [Neon](https://neon.tech) | Postgres + pgvector | Yes |
 | [Upstash](https://upstash.com) | Redis for Celery | Yes |
-| [Render](https://render.com) | API + Celery worker | Yes (API sleeps when idle) |
+| [Render](https://render.com) | API (+ Celery in same container) | Yes (sleeps when idle) |
 
 ### 1. Push code to GitHub
 
@@ -264,7 +264,7 @@ pgvector is enabled automatically on startup — no manual SQL needed.
 
 1. Go to [dashboard.render.com](https://dashboard.render.com) → **New +** → **Blueprint**
 2. Connect your `argus-bi` GitHub repo (Render reads `render.yaml`)
-3. When prompted, set these env vars on **both** services:
+3. When prompted, set these env vars (or link your environment group):
 
    | Variable | Value |
    |----------|--------|
@@ -274,17 +274,15 @@ pgvector is enabled automatically on startup — no manual SQL needed.
    | `OPENAI_API_KEY` | optional |
    | `TAVILY_API_KEY` | optional |
 
-4. Apply the blueprint and wait for both services to deploy
+4. Apply the blueprint — only **one** web service deploys (`argus-bi-api`)
+
+   Render's free plan does not support separate background workers, so `scripts/start.sh` runs the Celery worker and API together in one container.
 
 **Option B — Manual**
 
-Create two services from the same repo:
+Create one **Web Service** (Docker, free) — the `Dockerfile` start script runs API + Celery.
 
-- **Web Service** (Docker, free) — default start command from `Dockerfile`
-- **Background Worker** (Docker, free) — command:  
-  `celery -A app.workers.celery_app worker --loglevel=info --concurrency=1`
-
-Use the same env vars on both.
+Use the env vars above.
 
 ### 5. Verify
 
@@ -295,12 +293,12 @@ curl https://YOUR-APP.onrender.com/ready
 
 Open `https://YOUR-APP.onrender.com` for the UI.
 
-Create a test report in the UI. If it stays `pending`, check **argus-bi-worker** logs on Render.
+Create a test report in the UI. If it stays `pending`, check **argus-bi-api** logs on Render.
 
 ### Free tier notes
 
 - **Render web service sleeps** after ~15 min idle — first page load may take 30–60s
-- **Celery worker** must stay running or reports never complete
+- **Celery runs in the same container** as the API on Render free tier (no separate worker service)
 - **OpenAI/Tavily** still cost money per use even if hosting is free — skip those keys for a SEC-only demo
 - No auth yet — don't share the URL widely without rate limiting
 
