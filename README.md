@@ -221,12 +221,97 @@ Tests mock SEC/Tavily/OpenAI so they don't need network or API keys.
 
 ---
 
+## Deploy for free (Render + Neon + Upstash)
+
+Hosting costs **$0/month** if you use free tiers. You need three external services plus Render:
+
+| Service | Role | Free tier |
+|---------|------|-----------|
+| [Neon](https://neon.tech) | Postgres + pgvector | Yes |
+| [Upstash](https://upstash.com) | Redis for Celery | Yes |
+| [Render](https://render.com) | API + Celery worker | Yes (API sleeps when idle) |
+
+### 1. Push code to GitHub
+
+```bash
+git add .
+git commit -m "Prepare for deployment"
+git push -u origin main
+```
+
+### 2. Create Neon database
+
+1. Sign up at [neon.tech](https://neon.tech) → **New Project** → name it `argus-bi`
+2. Open **Dashboard → Connection details**
+3. Copy the connection string and convert it for this app:
+
+   ```
+   postgresql+asyncpg://USER:PASS@ep-xxx.region.aws.neon.tech/neondb?ssl=require
+   ```
+
+   Use `postgresql+asyncpg://` (not `postgresql://`) and `ssl=require`.
+
+pgvector is enabled automatically on startup — no manual SQL needed.
+
+### 3. Create Upstash Redis
+
+1. Sign up at [upstash.com](https://upstash.com) → **Create database**
+2. Copy the **TLS/SSL** URL (`rediss://...`, not `redis://`)
+
+### 4. Deploy on Render
+
+**Option A — Blueprint (easier)**
+
+1. Go to [dashboard.render.com](https://dashboard.render.com) → **New +** → **Blueprint**
+2. Connect your `argus-bi` GitHub repo (Render reads `render.yaml`)
+3. When prompted, set these env vars on **both** services:
+
+   | Variable | Value |
+   |----------|--------|
+   | `DATABASE_URL` | Your Neon URL |
+   | `REDIS_URL` | Your Upstash `rediss://` URL |
+   | `SEC_USER_AGENT` | `argus-bi research-bot you@yourdomain.com` |
+   | `OPENAI_API_KEY` | optional |
+   | `TAVILY_API_KEY` | optional |
+
+4. Apply the blueprint and wait for both services to deploy
+
+**Option B — Manual**
+
+Create two services from the same repo:
+
+- **Web Service** (Docker, free) — default start command from `Dockerfile`
+- **Background Worker** (Docker, free) — command:  
+  `celery -A app.workers.celery_app worker --loglevel=info --concurrency=1`
+
+Use the same env vars on both.
+
+### 5. Verify
+
+```bash
+curl https://YOUR-APP.onrender.com/health
+curl https://YOUR-APP.onrender.com/ready
+```
+
+Open `https://YOUR-APP.onrender.com` for the UI.
+
+Create a test report in the UI. If it stays `pending`, check **argus-bi-worker** logs on Render.
+
+### Free tier notes
+
+- **Render web service sleeps** after ~15 min idle — first page load may take 30–60s
+- **Celery worker** must stay running or reports never complete
+- **OpenAI/Tavily** still cost money per use even if hosting is free — skip those keys for a SEC-only demo
+- No auth yet — don't share the URL widely without rate limiting
+
+---
+
 ## Stuff I'd do next (if I keep working on this)
 
 - [ ] Alembic migrations instead of `create_all` on startup
 - [x] simple frontend at `/`
 - [ ] demo GIF in this README
-- [ ] deploy to Railway/Render so there's a public demo at `/`
+- [ ] deploy to Railway/Render so there's a public demo at `/` — see [Deploy for free](#deploy-for-free-render--neon--upstash)
 - [ ] API key auth
 - [ ] better evals for the agent pipeline (right now I mostly eyeball outputs)
 
