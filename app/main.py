@@ -24,19 +24,11 @@ def _validate_deploy_config() -> None:
 
     if "localhost" in settings.database_url:
         raise RuntimeError(
-            "DATABASE_URL is missing on Render. Open argus-bi-api → Environment "
-            "and link your env group or paste the Neon URL."
-        )
-
-    if not settings.database_url.startswith("postgresql+asyncpg://"):
-        raise RuntimeError(
-            "DATABASE_URL must start with postgresql+asyncpg:// and end with ?ssl=require"
+            "DATABASE_URL missing — link env group on argus-bi-api → Environment"
         )
 
     if settings.redis_url.startswith("redis://localhost"):
-        raise RuntimeError(
-            "REDIS_URL is missing on Render. Add your Upstash rediss:// URL."
-        )
+        raise RuntimeError("REDIS_URL missing — add Upstash rediss:// URL")
 
 
 async def _init_db_with_retry(attempts: int = 12, delay: float = 5.0) -> None:

@@ -1,6 +1,8 @@
+import re
 from functools import lru_cache
 from typing import Optional
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -19,6 +21,28 @@ class Settings(BaseSettings):
     tavily_api_key: Optional[str] = None
 
     sec_user_agent: str = "argus-bi research-bot contact@example.com"
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def normalize_database_url(cls, value: str) -> str:
+        url = value.strip()
+        if url.startswith("postgresql://"):
+            url = "postgresql+asyncpg://" + url.removeprefix("postgresql://")
+        url = url.replace("sslmode=require", "ssl=require")
+        url = url.replace("&channel_binding=require", "")
+        url = url.replace("channel_binding=require&", "")
+        return url
+
+    @field_validator("redis_url", mode="before")
+    @classmethod
+    def normalize_redis_url(cls, value: str) -> str:
+        url = value.strip()
+        match = re.search(r"rediss?://\S+", url)
+        if match:
+            url = match.group(0)
+        if url.startswith("redis://") and "upstash.io" in url:
+            url = "rediss://" + url.removeprefix("redis://")
+        return url
 
     @property
     def database_url_sync(self) -> str:
