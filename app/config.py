@@ -49,9 +49,8 @@ class Settings(BaseSettings):
 
     @property
     def database_url_sync(self) -> str:
-        return self.database_url.replace(
-            "postgresql+asyncpg", "postgresql+psycopg", 1
-        )
+        url = self.database_url.replace("postgresql+asyncpg", "postgresql+psycopg", 1)
+        return url.replace("ssl=require", "sslmode=require")
 
     @property
     def has_llm(self) -> bool:
