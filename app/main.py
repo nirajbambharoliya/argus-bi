@@ -1,3 +1,6 @@
+import asyncio
+import logging
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -12,12 +15,50 @@ from app.storage.database import init_db
 
 settings = get_settings()
 STATIC_DIR = Path(__file__).parent / "static"
+logger = logging.getLogger(__name__)
+
+
+def _validate_deploy_config() -> None:
+    if not os.getenv("RENDER"):
+        return
+
+    if "localhost" in settings.database_url:
+        raise RuntimeError(
+            "DATABASE_URL is missing on Render. Open argus-bi-api → Environment "
+            "and link your env group or paste the Neon URL."
+        )
+
+    if not settings.database_url.startswith("postgresql+asyncpg://"):
+        raise RuntimeError(
+            "DATABASE_URL must start with postgresql+asyncpg:// and end with ?ssl=require"
+        )
+
+    if settings.redis_url.startswith("redis://localhost"):
+        raise RuntimeError(
+            "REDIS_URL is missing on Render. Add your Upstash rediss:// URL."
+        )
+
+
+async def _init_db_with_retry(attempts: int = 12, delay: float = 5.0) -> None:
+    for attempt in range(1, attempts + 1):
+        try:
+            await init_db()
+            logger.info("database ready")
+            return
+        except Exception as exc:
+            logger.warning(
+                "database init attempt %s/%s failed: %s", attempt, attempts, exc
+            )
+            if attempt == attempts:
+                raise
+            await asyncio.sleep(delay)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     setup_logging()
-    await init_db()
+    _validate_deploy_config()
+    await _init_db_with_retry()
     yield
 
 

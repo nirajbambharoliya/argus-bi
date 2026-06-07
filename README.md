@@ -286,6 +286,12 @@ Use the env vars above.
 
 ### 5. Verify
 
+**Important:** Creating an Environment Group is not enough — you must **link it** to the service:
+
+`argus-bi-api` → **Environment** → **Link Environment Group** → pick your group → Save
+
+Or paste the vars directly on that service.
+
 ```bash
 curl https://YOUR-APP.onrender.com/health
 curl https://YOUR-APP.onrender.com/ready
@@ -323,7 +329,12 @@ Create a test report in the UI. If it stays `pending`, check **argus-bi-api** lo
 
 **Docker says "cannot connect to daemon"** — Docker Desktop isn't running.
 
-**Updated API keys but nothing changed** — restart api + celery containers (or your local terminals).
+**Deploy failed on Render** — open **argus-bi-api → Logs**. Common causes:
+
+- Environment group created but **not linked** to the service (app uses localhost DB)
+- `DATABASE_URL` still `postgresql://` instead of `postgresql+asyncpg://...?ssl=require`
+- `REDIS_URL` missing or still `redis://` instead of `rediss://`
+- Neon waking from idle (fixed by startup retries; redeploy after linking env vars)
 
 ---
 
