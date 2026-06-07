@@ -8,7 +8,9 @@ You send a company ticker + a question (like `AAPL` + "how is revenue trending?"
 
 There's a **simple web UI** at `/` to create reports, browse past ones, and read the output — no curl required. Swagger is still at `/docs` if you want to hit the API directly.
 
-**No live demo** — clone and run locally. Once it's up, open http://localhost:8000
+**Live demo:** https://argus-bi-api.onrender.com — try the UI, or hit `/docs` for the API. First load may take ~30s on Render free tier (service sleeps when idle).
+
+To run locally, open http://localhost:8000 after `docker compose up --build`.
 
 ---
 
@@ -297,7 +299,7 @@ curl https://YOUR-APP.onrender.com/health
 curl https://YOUR-APP.onrender.com/ready
 ```
 
-Open `https://YOUR-APP.onrender.com` for the UI.
+Open https://argus-bi-api.onrender.com for the UI.
 
 Create a test report in the UI. If it stays `pending`, check **argus-bi-api** logs on Render.
 
@@ -315,7 +317,7 @@ Create a test report in the UI. If it stays `pending`, check **argus-bi-api** lo
 - [ ] Alembic migrations instead of `create_all` on startup
 - [x] simple frontend at `/`
 - [ ] demo GIF in this README
-- [ ] deploy to Railway/Render so there's a public demo at `/` — see [Deploy for free](#deploy-for-free-render--neon--upstash)
+- [x] deploy to Render — live at https://argus-bi-api.onrender.com
 - [ ] API key auth
 - [ ] better evals for the agent pipeline (right now I mostly eyeball outputs)
 
