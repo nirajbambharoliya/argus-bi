@@ -1,10 +1,30 @@
 # argus-bi
 
+**Argus BI** — automated **Business Intelligence** for public companies. Ask a question about a stock, get a research report backed by real SEC filings and optional web data.
+
 A side project I built to learn how backend AI systems actually work — not just calling an LLM in a notebook, but wiring up agents, background jobs, and a real API around it.
 
-You send a company ticker + a question (like `Apple` + "how is revenue trending?") and get back a markdown research report. The heavy work runs in the background so the API doesn't block.
+You send a company ticker + a question (like `AAPL` + "how is revenue trending?") and get back a markdown research report. The heavy work runs in the background so the API doesn't block.
 
-**No live demo** — this repo is meant to be cloned and run locally. Swagger docs at `/docs` once it's up.
+There's a **simple web UI** at `/` to create reports, browse past ones, and read the output — no curl required. Swagger is still at `/docs` if you want to hit the API directly.
+
+**No live demo** — clone and run locally. Once it's up, open http://localhost:8000
+
+---
+
+## What is this?
+
+argus-bi is an automated **Business Intelligence (BI)** tool for **public companies**. BI here means turning raw financial data into readable insights — not just charts, but narrative research you can act on.
+
+You provide a stock ticker (like `AAPL`) and a question (like "how is revenue trending?"). The app:
+
+1. **Fetches real data** — SEC filings, plus optional web search
+2. **Runs a multi-agent AI pipeline** — research → analyze → critique → write
+3. **Returns a markdown report** — with a confidence score, ready to read in the UI
+
+It's a learning project focused on backend AI systems: agents, background jobs, vector search, and a real API — not just a single LLM prompt in a notebook.
+
+Use a **ticker symbol** (e.g. `AAPL`, `MSFT`) for best results. Company names often work too, but tickers are more reliable for SEC lookups.
 
 ---
 
@@ -22,6 +42,8 @@ It's not production-ready. There's no auth, no Alembic migrations yet, and the c
 ## How it works (high level)
 
 ```
+    Browser --> UI[Web UI at /]
+    UI --> API
     Client --> API
     API --> DB[(Postgres)]
     API --> Redis
@@ -43,13 +65,14 @@ When you `POST /reports`, the API saves a row with status `pending` and queues a
 | **Critic** | Checks if it's too thin — can send back to Analyst **once** |
 | **Writer** | Outputs the final markdown report + confidence score |
 
-Then you poll `GET /reports/{id}` until status is `completed`.
+The UI polls automatically while a report is generating. Via the API, you poll `GET /reports/{id}` until status is `completed`.
 
 ---
 
 ## Stack
 
-- **FastAPI** — HTTP API
+- **FastAPI** — HTTP API + serves the UI
+- **Vanilla HTML/CSS/JS** — web UI at `/` (no build step)
 - **PostgreSQL + pgvector** — store reports and indexed sources
 - **Redis + Celery** — background report jobs
 - **LangGraph** — agent orchestration
@@ -66,6 +89,7 @@ Then you poll `GET /reports/{id}` until status is `completed`.
 app/
 ├── api/           # routes — health checks + reports
 ├── agents/        # LangGraph nodes, prompts, LLM helpers
+├── static/        # web UI (index.html, styles, app.js)
 ├── tools/         # SEC + Tavily integrations
 ├── storage/       # SQLAlchemy models, db sessions, vector search
 ├── workers/       # Celery app + report task
@@ -91,7 +115,7 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Then open http://localhost:8000/docs
+Then open http://localhost:8000
 
 ### Option B — run the app on your machine, DB in Docker
 
@@ -115,11 +139,26 @@ uvicorn app.main:app --reload
 celery -A app.workers.celery_app worker --loglevel=info
 ```
 
+Open http://localhost:8000 for the UI.
+
 **Heads up:** if you change `.env`, restart uvicorn and celery. Settings get cached on startup and won't pick up new keys until you do.
 
 ---
 
+## Try the UI
+
+1. Open http://localhost:8000
+2. Enter a ticker or company name (e.g. `AAPL` or `Apple`) and a research question
+3. Click **Generate report** — the page polls until it's done
+4. Click any report in the sidebar to view past results
+
+The UI renders the final report as markdown and shows status + confidence score. Link in the header goes to Swagger if you need the raw API.
+
+---
+
 ## Try the API
+
+Same flow, via curl:
 
 Create a report:
 
@@ -141,7 +180,7 @@ List past reports:
 curl "http://localhost:8000/reports?company=AAPL"
 ```
 
-Or just use the Swagger UI — way easier when you're testing manually.
+Or use the web UI at `/` — easier for day-to-day use. Swagger at `/docs` is there for API testing.
 
 ---
 
@@ -185,8 +224,9 @@ Tests mock SEC/Tavily/OpenAI so they don't need network or API keys.
 ## Stuff I'd do next (if I keep working on this)
 
 - [ ] Alembic migrations instead of `create_all` on startup
-- [ ] simple frontend or at least a demo GIF in this README
-- [ ] deploy to Railway/Render so there's a public `/docs` link
+- [x] simple frontend at `/`
+- [ ] demo GIF in this README
+- [ ] deploy to Railway/Render so there's a public demo at `/`
 - [ ] API key auth
 - [ ] better evals for the agent pipeline (right now I mostly eyeball outputs)
 
@@ -204,14 +244,4 @@ Tests mock SEC/Tavily/OpenAI so they don't need network or API keys.
 
 ---
 
-## Screenshots
-
-<!-- add these when you get a chance — recruiters like seeing output even without a live demo -->
-
-_Example: Swagger UI at `/docs`_
-
-_Example: completed report JSON with `content` and `confidence_score`_
-
----
-
-Built by me as a learning project. Feedback welcome — especially if something in the setup is broken or confusing.
+Feedback welcome — especially if something in the setup is broken or confusing.
